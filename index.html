@@ -115,7 +115,7 @@ dialog input[type=checkbox]{width:26px;height:26px;accent-color:var(--str)}
 <script>
 'use strict';
 {
-const VERSION = '1.0.0', KEY = 'lifeDashboard.v1';
+const VERSION = '1.0.1', KEY = 'lifeDashboard.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -149,7 +149,7 @@ const SYM = ['Cravings', 'Breast tenderness', 'Sleep disturbances', 'Irritabilit
 const SC = [['#ffe08a', '#a67c00'], ['#a5e8c9', '#2a855e'], ['#a9d3ff', '#2f6fb3'], ['#f7a1a1', '#b23a3a']];
 const MOVES = [['Jumping jacks', 'reps'], ['Squats', 'reps'], ['Push-ups', 'reps'], ['Walk', 'minutes'], ['Stretching', 'minutes']];
 const BC = ['#d9ac00', '#7a5fd0', '#17a07a', '#3d9be0', '#2a5fa8', '#8f4da3', '#5b7289', '#7fae2e'];
-const FOODK = { order: 'Ordered in', out: 'Ate out', grocery: 'Groceries' };
+const FOODK = { order: 'Order in', out: 'Eat out', grocery: 'Groceries' };
 const EVERY = { week: 'Every week', fortnight: 'Every 2 weeks', month: 'Every month', two: 'Every 2 months', quarter: 'Every 3 months', year: 'Every year' };
 const HOB = { ongoing: 'Ongoing', paused: 'On pause', future: 'Future' };
 const money = (n) => { n = Number(n) || 0; const w = Math.round(n * 100) % 100 === 0; return '$' + n.toLocaleString('en-AU', { minimumFractionDigits: w ? 0 : 2, maximumFractionDigits: 2 }); };
@@ -217,7 +217,7 @@ const utils = () => S.bills.filter((b) => b.group === 'utility');
 const foodSum = (k, kind) => sum(S.food.filter((f) => mk(f.date) === k && (!kind || f.kind === kind)), (f) => f.cost);
 const shopSum = (k, t) => sum(S.orders.filter((o) => mk(o.date) === k && (!t || o.type === t)), (o) => o.cost);
 const spent = (k) => {
-  const r = { Rent: sum(S.bills.filter((b) => b.group === 'rent'), (b) => pays(b, k)), Utilities: sum(utils(), (b) => pays(b, k)), Groceries: foodSum(k, 'grocery'), Shopping: shopSum(k), 'Eating out': foodSum(k, 'out'), 'Ordering in': foodSum(k, 'order') };
+  const r = { Rent: sum(S.bills.filter((b) => b.group === 'rent'), (b) => pays(b, k)), Utilities: sum(utils(), (b) => pays(b, k)), Groceries: foodSum(k, 'grocery'), Shopping: shopSum(k), 'Eat out': foodSum(k, 'out'), 'Order in': foodSum(k, 'order') };
   return { list: Object.entries(r).sort((a, b) => b[1] - a[1]), total: sum(Object.values(r), (x) => x), r };
 };
 const six = (k = mk(today())) => [5, 4, 3, 2, 1, 0].map((n) => addMonth(k, -n));
@@ -258,9 +258,9 @@ const foodCard = (full) => {
   const o = foodSum(k, 'order'), e = foodSum(k, 'out'), g = foodSum(k, 'grocery');
   return card((full ? monthNav('food') : '') + `<div class="row">${full ? '<h2>Spent on food</h2>' : `<button class="head" ${act('go', 'food')}><h2>Food</h2><span aria-hidden="true">&rsaquo;</span></button>`}<p><b style="font-size:20px">${money(o + e + g)}</b>${full ? '' : ' in ' + MONTH[Number(k.slice(5)) - 1]}</p></div>` +
     split([[o, 'var(--deep)'], [e, 'var(--str)'], [g, 'var(--mid)']]) +
-    `<div class="row sm"><button style="text-align:left" ${act('addFood', 'order')}>Ordering<br><b>${money(o)}</b></button><button style="text-align:left" ${act('addFood', 'out')}>Eating out<br><b>${money(e)}</b></button><button class="rt" ${act('addFood', 'grocery')}>Groceries<br><b>${money(g)}</b></button></div>` +
-    `<div class="seg">${['Home cook', 'Ordered', 'Ate out'].map((n, i) => `<button class="${i === v ? 'on' : ''}" aria-pressed="${i === v}" ${act('foodKind', i)}>${n}</button>`).join('')}</div>` +
-    `<p><b>${count} ${count === 1 ? 'day' : 'days'}</b> ${['cooked at home', 'ordered in', 'ate out'][v]}</p>` + grid +
+    `<div class="row sm"><button style="text-align:left" ${act('addFood', 'order')}>Order in<br><b>${money(o)}</b></button><button style="text-align:left" ${act('addFood', 'out')}>Eat out<br><b>${money(e)}</b></button><button class="rt" ${act('addFood', 'grocery')}>Groceries<br><b>${money(g)}</b></button></div>` +
+    `<div class="seg">${['Home cook', 'Order in', 'Eat out'].map((n, i) => `<button class="${i === v ? 'on' : ''}" aria-pressed="${i === v}" ${act('foodKind', i)}>${n}</button>`).join('')}</div>` +
+    `<p>${['Home cook', 'Order in', 'Eat out'][v]}: <b>${count} ${count === 1 ? 'day' : 'days'}</b></p>` + grid +
     key([[v ? 'None' : 'Home cook', '#fff'], ['Once', '#aed0f1'], ['Twice', '#6aa5dd'], ['3 times', 'var(--deep)']]), 'b');
 };
 const billList = (title) => {
@@ -344,7 +344,7 @@ const SCREENS = {
     const days = (m) => new Set(S.food.filter((f) => mk(f.date) === m && f.kind !== 'grocery').map((f) => f.date)).size;
     return [
       card('<div><h2>Expenses</h2><p>Everything you spent</p></div>' + key(EXK) + expChart(120)) + card('<div><h2>Shopping</h2><p>Spent each month</p></div>' + key([['Online', 'var(--deep)'], ['In store', 'var(--mid)']]) + cols(ms.map((m) => ({ k: mShort(m), t: money0(shopSum(m)), parts: [[shopSum(m, 'online'), 'var(--deep)'], [shopSum(m, 'store'), 'var(--mid)']] })), 120), 'b'),
-      card('<div><h2>Food</h2><p>Spent each month</p></div>' + key([['Ordering', 'var(--deep)'], ['Eating out', 'var(--str)'], ['Groceries', 'var(--mid)']]) + cols(ms.map((m) => ({ k: mShort(m), t: money0(foodSum(m)), parts: [[foodSum(m, 'order'), 'var(--deep)'], [foodSum(m, 'out'), 'var(--str)'], [foodSum(m, 'grocery'), 'var(--mid)']] })), 120)) + card('<div><h2>Ordering and eating out</h2><p>Days each month</p></div>' + cols(ms.map((m, i) => ({ k: mShort(m), t: String(days(m)), parts: [[days(m), i === 5 ? 'var(--deep)' : 'var(--mid)']] })), 110), 'b'),
+      card('<div><h2>Food</h2><p>Spent each month</p></div>' + key([['Order in', 'var(--deep)'], ['Eat out', 'var(--str)'], ['Groceries', 'var(--mid)']]) + cols(ms.map((m) => ({ k: mShort(m), t: money0(foodSum(m)), parts: [[foodSum(m, 'order'), 'var(--deep)'], [foodSum(m, 'out'), 'var(--str)'], [foodSum(m, 'grocery'), 'var(--mid)']] })), 120)) + card('<div><h2>Order in and eat out</h2><p>Days each month</p></div>' + cols(ms.map((m, i) => ({ k: mShort(m), t: String(days(m)), parts: [[days(m), i === 5 ? 'var(--deep)' : 'var(--mid)']] })), 110), 'b'),
       card(`<div><h2>Period and sleep</h2><p>Last 7 days, average sleep ${avgSleep(t)}</p></div>` + bfHead + `<div>${week(t)}</div>`) + card('<div><h2>Exercise</h2><p>Active days each week, starting Monday</p></div>' + cols([3, 2, 1, 0].map((n) => { const a = addDays(w, -7 * n), z = addDays(a, 6), c = new Set(S.ex.filter((x) => x.date >= a && x.date <= z).map((x) => x.date)).size; return { k: sd(a), t: String(c), parts: [[c, n ? 'var(--mid)' : 'var(--deep)']] }; }), 80), 'b')
     ];
   } }
