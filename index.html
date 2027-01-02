@@ -89,6 +89,13 @@ nav button.on{background:var(--deep);color:#fff}
 .field{min-height:46px;width:100%;border-radius:23px;padding:0 16px;background:#fff;font-size:16px;-webkit-appearance:none;appearance:none}
 .wrap{white-space:pre-wrap}textarea.field{border-radius:20px;padding:12px 16px;line-height:1.4;resize:none;border:0;margin:0;font-family:inherit;font-weight:inherit;color:inherit}
 .dt{position:relative;display:flex;align-items:center}.dt input{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0 16px;font-size:16px}.dt:focus-within{outline:3px solid var(--str);outline-offset:2px}
+.tks{display:flex;flex-wrap:wrap;gap:6px}
+.tk{display:inline-flex;align-items:center;max-width:100%;border-radius:19px;background:#fff;font-weight:700}
+.tk button{min-height:38px}.tk .t{display:inline-flex;align-items:center;gap:7px;padding:4px 12px 4px 9px;text-align:left;overflow-wrap:anywhere}
+.tk .t+.x{width:32px;margin-left:-8px;color:var(--mute);font-size:17px;flex:none}
+.tk i{flex:none;width:20px;height:20px;border-radius:6px;border:2px solid var(--mute);display:grid;place-items:center}
+.tk.on i{background:var(--str);border-color:var(--str)}.tk.on .t{color:var(--mute);text-decoration:line-through}
+.w .tk{background:var(--t1)}
 .empty{background:#fff;border-radius:16px;padding:12px 14px;color:var(--mute)}
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:520px;max-height:calc(100% - var(--st) - 20px);border-radius:28px 28px 0 0;background:var(--t3);color:var(--ink);overflow-y:auto}
 dialog::backdrop{background:rgba(18,48,79,.45)}
@@ -117,7 +124,7 @@ dialog input[type=checkbox]{width:26px;height:26px;accent-color:var(--str)}
 <script>
 'use strict';
 {
-const VERSION = '1.1.0', KEY = 'lifeDashboard.v1';
+const VERSION = '1.2.0', KEY = 'lifeDashboard.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -173,6 +180,7 @@ const dt = (x) => isDate(x) ? x : '';
 const one = (x, list, d) => list.includes(x) ? x : d;
 const arr = (x, f) => (Array.isArray(x) ? x : []).filter((o) => o && typeof o === 'object').map((o) => ({ id: str(o.id) || uid(), ...f(o) }));
 const map = (x, f) => Object.fromEntries(Object.entries(x && typeof x === 'object' ? x : {}).filter(([k]) => isDate(k)).map(([k, v]) => [k, f(v)]));
+const ticks = (x) => (Array.isArray(x) ? x : []).filter((i) => i && typeof i === 'object' && str(i.t).trim()).slice(0, 80).map((i) => ({ t: str(i.t).slice(0, 80), on: !!i.on }));
 /* Everything read from the phone or from a backup goes through here, so odd data can't break the app. */
 function clean(o) {
   const b = blank();
@@ -189,7 +197,7 @@ function clean(o) {
     things: arr(o.things, (x) => ({ name: str(x.name), how: one(x.how, ['Bought', 'Gifted'], 'Bought'), cost: num(x.cost), date: dt(x.date), from: str(x.from), warranty: dt(x.warranty) })),
     trips: arr(o.trips, (x) => ({ name: str(x.name), status: one(x.status, ['booked', 'future'], 'future'), date: dt(x.date), note: str(x.note) })),
     eats: arr(o.eats, (x) => ({ name: str(x.name), note: str(x.note), done: !!x.done })),
-    hobbies: arr(o.hobbies, (x) => ({ name: str(x.name), status: one(x.status, Object.keys(HOB), 'ongoing'), note: str(x.note) })),
+    hobbies: arr(o.hobbies, (x) => ({ name: str(x.name), status: one(x.status, Object.keys(HOB), 'ongoing'), note: str(x.note), mats: ticks(x.mats), buy: ticks(x.buy) })),
     watch: arr(o.watch, (x) => ({ type: one(x.type, ['series', 'movie'], 'series'), name: str(x.name), date: dt(x.date), seasons: Math.min(99, Math.round(num(x.seasons))), done: !!x.done, star: !!x.star, note: str(x.note) })),
     books: arr(o.books, (x) => ({ name: str(x.name), author: str(x.author), start: dt(x.start), end: dt(x.end), note: str(x.note) }))
   };
@@ -241,6 +249,9 @@ const hbar = (n, v, w) => `<div><div class="row" style="margin-bottom:4px"><span
 const split = (l) => { const t = l.reduce((a, x) => a + x[0], 0); return `<div class="split" aria-hidden="true">${t ? l.filter((x) => x[0]).map((x) => `<i style="flex:${x[0]};background:${x[1]}"></i>`).join('') : ''}</div>`; };
 const key = (l) => `<div class="key">${l.map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}</div>`;
 const row = (t, sub, right, a) => `<button type="button" class="w row" ${a}><span class="wrap"><b>${esc(t)}</b>${sub ? `<br><span class="mute sm">${esc(sub)}</span>` : ''}</span><b style="flex:none">${esc(right)}</b></button>`;
+const tickSvg = '<svg width="12" height="12" viewBox="0 0 15 15" aria-hidden="true"><path d="M2 8l4 4 7-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
+const tickChip = (x, a, del = '') => `<span class="tk ${x.on ? 'on' : ''}"><button type="button" class="t" role="checkbox" aria-checked="${x.on}" ${a}><i>${x.on ? tickSvg : ''}</i>${esc(x.t)}</button>${del}</span>`;
+const hobbyRow = (h) => `<div class="w" style="padding:9px 13px"><button class="row" style="width:100%;text-align:left;min-height:34px" ${act('editHobby', h.id)}><span class="wrap"><b>${esc(h.name)}</b>${h.note ? `<br><span class="mute sm">${esc(h.note)}</span>` : ''}</span><span class="sm mute" style="flex:none">Edit</span></button>${[['mats', 'Materials'], ['buy', 'Buy']].filter(([k]) => h[k].length).map(([k, n]) => `<p class="sm" style="margin:7px 0 5px"><b>${n}</b> <span class="mute">${h[k].filter((x) => x.on).length} of ${h[k].length}</span></p><div class="tks">${h[k].map((x, i) => tickChip(x, act('hobbyTick', h.id, k + ':' + i))).join('')}</div>`).join('')}</div>`;
 const starRow = (x) => `<div class="w row" style="padding:0 2px 0 0;gap:0"><button type="button" style="flex:1;text-align:left;min-height:50px;padding:7px 0 7px 13px" class="wrap" ${act('editWatch', x.id)}><b>${esc(x.name)}</b><br><span class="mute sm">${[x.date && (x.type === 'movie' ? 'Watched ' : 'Started ') + sd(x.date), x.type === 'series' && x.seasons ? x.seasons + (x.seasons === 1 ? ' season' : ' seasons') : '', x.type === 'series' && x.done ? 'finished' : ''].filter(Boolean).join(', ')}</span>${x.note ? `<br><span class="sm">${esc(x.note)}</span>` : ''}</button><button type="button" style="flex:none;width:46px;height:46px;display:grid;place-items:center" aria-pressed="${x.star}" aria-label="Highly recommend ${esc(x.name)}" ${act('star', x.id)}>${star(x.star)}</button></div>`;
 const star = (on) => `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.800l2.850 5.800 6.400.930-4.630 4.510 1.090 6.370L12 17.400l-5.710 3.010 1.090-6.370L2.750 9.530l6.400-.930z" fill="${on ? '#f2c230' : 'none'}" stroke="${on ? '#a67c00' : 'var(--mute)'}" stroke-width="1.600" stroke-linejoin="round"></path></svg>`;
 const monthNav = (id) => { const k = ui.m[id]; return `<div class="row" style="margin:-6px 0"><button class="pill ic" ${act('month', id, -1)} aria-label="Month before">&lsaquo;</button><h2>${mName(k)}</h2><button class="pill ic" ${act('month', id, 1)} aria-label="Month after" ${k >= mk(today()) ? 'disabled style="opacity:.35"' : ''}>&rsaquo;</button></div>`; };
@@ -350,7 +361,7 @@ const SCREENS = {
   wander: { title: 'Wander list', tabs: () => ['Trips', 'Restaurants'], pages: () => [
     ['booked', 'future'].map((s) => { const l = S.trips.filter((x) => x.status === s).sort((a, b) => (a.date || '9').localeCompare(b.date || '9')); return card(`<h2>${s === 'booked' ? 'Booked' : 'Future trips'}</h2>` + (l.map((x) => row(x.name, [ld(x.date), x.note].filter(Boolean).join(', '), x.date && x.date >= today() ? gap(today(), x.date) + ' days' : '', act('editTrip', x.id))).join('') || none(s === 'booked' ? 'Nothing booked yet.' : 'Where would you love to go?')), s === 'booked' ? 'b' : ''); }).join('') + solid('Add a trip', act('editTrip')),
     card('<h2>Restaurants to discover</h2>' + (S.eats.slice().sort((a, b) => a.done - b.done).map((x) => row(x.name, x.note, x.done ? 'Been there' : 'To try', act('editEat', x.id))).join('') || none('Heard about somewhere good? Save it here.')), 'b') + solid('Add a restaurant', act('editEat'))] },
-  hobby: { title: 'Hobby corner', tabs: () => [], pages: () => [Object.keys(HOB).map((s, i) => card(`<h2>${HOB[s]}</h2>` + (S.hobbies.filter((h) => h.status === s).map((h) => row(h.name, h.note, '', act('editHobby', h.id))).join('') || none('Nothing here.')), i % 2 ? '' : 'b')).join('') + solid('Add a hobby project', act('editHobby'))] },
+  hobby: { title: 'Hobby corner', tabs: () => [], pages: () => [Object.keys(HOB).map((s, i) => card(`<h2>${HOB[s]}</h2>` + (S.hobbies.filter((h) => h.status === s).map(hobbyRow).join('') || none('Nothing here.')), i % 2 ? '' : 'b')).join('') + solid('Add a hobby project', act('editHobby'))] },
   watch: { title: 'Watch list', tabs: () => ['Series', 'Movies'], pages: () => ['series', 'movie'].map((t) => card(`<h2>${t === 'series' ? 'Series' : 'Movies watched'}</h2>` + (S.watch.filter((x) => x.type === t).reverse().sort((a, b) => b.date.localeCompare(a.date)).map(starRow).join('') || none(t === 'series' ? 'Add a series you have started.' : 'Add a movie you have watched.')) + '<p class="sm mute">Tap the star if you highly recommend it.</p>', t === 'series' ? 'b' : '') + solid(t === 'series' ? 'Add a series' : 'Add a movie', act('addWatch', t))) },
   books: { title: 'Book finds', tabs: () => [], pages: () => [[0, 1].map((e) => card(`<h2>${e ? 'Completed' : 'Reading now'}</h2>` + (S.books.filter((b) => !!b.end === !!e).reverse().sort((a, b) => (e ? b.end.localeCompare(a.end) : b.start.localeCompare(a.start))).map((b) => `<button class="w wrap" ${act('editBook', b.id)}><b>${esc(b.name)}</b>${b.author ? `<br>${esc(b.author)}` : ''}<br><span class="mute sm">${[b.start && 'Started ' + sd(b.start), b.end && 'completed ' + sd(b.end)].filter(Boolean).join(', ')}</span>${b.note ? `<br><span class="sm">${esc(b.note)}</span>` : ''}</button>`).join('') || none(e ? 'Books you finish will show here.' : 'What are you reading?')), e ? '' : 'b')).join('') + solid('Add a book', act('editBook'))] },
   charts: { title: 'Charts', tabs: () => ['Spend', 'Food', 'Wellbeing'], pages: () => {
@@ -400,6 +411,7 @@ function form({ title, intro, fields = [], v = {}, save: onSave, saveText = 'Sav
     const val = v[f.k] ?? '', id = 'f-' + f.k;
     if (f.type === 'choice') return `<fieldset><legend>${f.label}</legend><div class="opts">${Object.entries(f.opts).map(([k, n]) => `<label><input type="radio" name="${f.k}" value="${k}" ${val === k ? 'checked' : ''}><span class="pill">${n}</span></label>`).join('')}</div></fieldset>`;
     if (f.type === 'select') return `<label>${f.label}<select class="field" name="${f.k}" id="${id}">${Object.entries(f.opts).map(([k, n]) => `<option value="${esc(k)}" ${val === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+    if (f.type === 'ticks') return `<fieldset><legend>${f.label} <span class="mute sm">${f.hint}</span></legend><div class="tks" data-tk="${f.k}"></div><div class="row" style="gap:6px;margin-top:6px"><input class="field" id="add-${f.k}" aria-label="Add to ${f.label}" maxlength="300" autocomplete="off" enterkeyhint="done" placeholder="Separate with commas"><button type="button" class="pill t" style="flex:none" data-tkadd="${f.k}">Add</button></div></fieldset>`;
     if (f.type === 'long') return `<label>${f.label}<textarea class="field" rows="4" maxlength="500" name="${f.k}" id="${id}">${esc(val)}</textarea></label>`;
     if (f.type === 'check') return `<label style="flex-direction:row;align-items:center;gap:12px;min-height:44px"><input type="checkbox" name="${f.k}" ${val ? 'checked' : ''}>${f.label}</label>`;
     if (f.type === 'range') return `<label><span class="row"><span>${f.label}</span><output>${val || 0}%</output></span><input type="range" name="${f.k}" min="0" max="100" step="5" value="${val || 0}"></label>`;
@@ -408,6 +420,15 @@ function form({ title, intro, fields = [], v = {}, save: onSave, saveText = 'Sav
   };
   d.innerHTML = `<form method="dialog" novalidate><div class="row"><h2 style="font-size:20px">${esc(title)}</h2><button type="button" class="pill t" data-x="close">Close</button></div>${intro ? `<p>${intro}</p>` : ''}${fields.map(one).join('')}<p class="err" role="alert" hidden></p>${extra}${onSave ? `<button class="solid" type="submit">${saveText}</button>` : ''}${remove ? '<button type="button" class="pill" style="color:#a32020" data-x="remove">Delete</button>' : ''}</form>`;
   const fm = $('form', d), fail = (m) => { const e = $('.err', d); e.textContent = m; e.hidden = false; };
+  const tk = {};
+  const drawTk = (k) => { $(`[data-tk=${k}]`, d).innerHTML = tk[k].map((x, i) => tickChip(x, `data-on="${i}"`, `<button type="button" class="x" data-off="${i}" aria-label="Remove ${esc(x.t)}">&times;</button>`)).join(''); };
+  const addTk = (k) => { const el = $('#add-' + k, d); el.value.split(/[,\n]/).map((t) => t.trim().slice(0, 80)).filter(Boolean).forEach((t) => { if (tk[k].length < 80) tk[k].push({ t, on: false }); }); el.value = ''; drawTk(k); };
+  for (const f of fields.filter((x) => x.type === 'ticks')) {
+    tk[f.k] = (v[f.k] || []).map((x) => ({ ...x })); drawTk(f.k);
+    $(`[data-tk=${f.k}]`, d).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.on) { const x = tk[f.k][b.dataset.on]; x.on = !x.on; } else tk[f.k].splice(Number(b.dataset.off), 1); drawTk(f.k); };
+    $(`[data-tkadd=${f.k}]`, d).onclick = () => { addTk(f.k); $('#add-' + f.k, d).focus(); };
+    $('#add-' + f.k, d).onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addTk(f.k); } };
+  }
   fm.addEventListener('input', (e) => { if (e.target.type === 'range') $('output', e.target.closest('label')).textContent = e.target.value + '%'; });
   $('[data-x=close]', d).onclick = () => d.close();
   if (remove) { const b = $('[data-x=remove]', d); let sure = false; b.onclick = () => { if (!sure) { sure = true; b.textContent = 'Tap again to delete'; return; } d.close(); remove(); commit('Deleted'); if (after) after(); }; }
@@ -415,6 +436,7 @@ function form({ title, intro, fields = [], v = {}, save: onSave, saveText = 'Sav
     e.preventDefault(); if (!onSave) return;
     const o = {};
     for (const f of fields) {
+      if (f.type === 'ticks') { addTk(f.k); o[f.k] = tk[f.k]; continue; }
       const el = fm.elements[f.k];
       let x = f.type === 'check' ? el.checked : String(el.value ?? '').trim();
       if (f.type === 'money') { const n = Number(x.replace(/[$,\s]/g, '') || 0); if (!Number.isFinite(n) || n < 0 || n > 1e7) return fail(`Check the ${f.label.toLowerCase()}. It should be a number, like 24.50.`); x = Math.round(n * 100) / 100; }
@@ -482,7 +504,8 @@ const A = {
   editThing: (i) => item('things', i, 'item', [{ k: 'name', label: 'What is it?', need: 1 }, { k: 'how', label: 'Bought or gifted?', type: 'choice', opts: { Bought: 'Bought', Gifted: 'Gifted' } }, { k: 'cost', label: 'Cost', type: 'money' }, { k: 'from', label: 'From' }, { k: 'date', label: 'Date', type: 'date' }, { k: 'warranty', label: 'Warranty ends', type: 'date' }], { name: '', how: 'Bought', cost: 0, from: '', date: today(), warranty: '' }),
   editTrip: (i) => item('trips', i, 'trip', [{ k: 'name', label: 'Where to?', need: 1 }, { k: 'status', label: 'Status', type: 'choice', opts: { booked: 'Booked', future: 'Future' } }, { k: 'date', label: 'Start date', type: 'date' }, { k: 'note', label: 'Notes' }], { name: '', status: 'future', date: '', note: '' }),
   editEat: (i) => item('eats', i, 'restaurant', [{ k: 'name', label: 'Name', need: 1 }, { k: 'note', label: 'Suburb or notes' }, { k: 'done', label: "I've been there", type: 'check' }], { name: '', note: '', done: false }),
-  editHobby: (i) => item('hobbies', i, 'hobby project', [{ k: 'name', label: 'Project', need: 1 }, { k: 'status', label: 'Status', type: 'choice', opts: HOB }, { k: 'note', label: 'Notes' }], { name: '', status: 'ongoing', note: '' }),
+  editHobby: (i) => item('hobbies', i, 'hobby project', [{ k: 'name', label: 'Project', need: 1 }, { k: 'status', label: 'Status', type: 'choice', opts: HOB }, { k: 'mats', label: 'Materials', hint: 'tick what you have', type: 'ticks' }, { k: 'buy', label: 'Buy', hint: 'tick once bought', type: 'ticks' }, { k: 'note', label: 'Notes' }], { name: '', status: 'ongoing', note: '', mats: [], buy: [] }),
+  hobbyTick: (i, v) => { const [k, n] = v.split(':'), x = byId(S.hobbies, i)[k][Number(n)]; x.on = !x.on; commit(); },
   addWatch: (i) => watchForm(undefined, i), editWatch: (i) => watchForm(i, byId(S.watch, i).type),
   star: (i) => { const x = byId(S.watch, i); x.star = !x.star; commit(x.star ? 'Highly recommended' : 'Star removed'); },
   editBook: (i) => item('books', i, 'book', [{ k: 'name', label: 'Title', need: 1 }, { k: 'author', label: 'Author' }, { k: 'start', label: 'Date started', type: 'date', max: today() }, { k: 'end', label: 'Date completed (leave empty while reading)', type: 'date', max: today() }, { k: 'note', label: 'Notes', type: 'long' }], { name: '', author: '', start: today(), end: '', note: '' }, undefined, (o) => o.start && o.end && o.end < o.start ? 'The completed date is before the started date.' : ''),
