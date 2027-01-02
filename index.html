@@ -117,7 +117,7 @@ dialog input[type=checkbox]{width:26px;height:26px;accent-color:var(--str)}
 <script>
 'use strict';
 {
-const VERSION = '1.0.4', KEY = 'lifeDashboard.v1';
+const VERSION = '1.1.0', KEY = 'lifeDashboard.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -165,7 +165,7 @@ const blank = () => ({
   people: ['Mum', 'Dad', 'Brother', 'Sister', 'Friends'].map((n) => ({ id: uid(), name: n, bday: '', show: true, calls: [], ups: [] })),
   goals: [], ex: [], sleep: {}, flow: {}, sym: {}, water: {}, orders: [], food: [],
   bills: [['Rent', 'rent'], ['Electricity', 'utility'], ['Internet', 'utility'], ['Gas', 'utility'], ['Water', 'utility']].map(([n, g]) => ({ id: uid(), name: n, group: g, amount: 0, due: '', every: 'month', day: 0, pays: [] })),
-  things: [], trips: [], eats: [], hobbies: []
+  things: [], trips: [], eats: [], hobbies: [], watch: [], books: []
 });
 const str = (x) => typeof x === 'string' ? x.slice(0, 500) : typeof x === 'number' ? String(x) : '';
 const num = (x) => { const n = Number(x); return Number.isFinite(n) && n >= 0 ? n : 0; };
@@ -189,7 +189,9 @@ function clean(o) {
     things: arr(o.things, (x) => ({ name: str(x.name), how: one(x.how, ['Bought', 'Gifted'], 'Bought'), cost: num(x.cost), date: dt(x.date), from: str(x.from), warranty: dt(x.warranty) })),
     trips: arr(o.trips, (x) => ({ name: str(x.name), status: one(x.status, ['booked', 'future'], 'future'), date: dt(x.date), note: str(x.note) })),
     eats: arr(o.eats, (x) => ({ name: str(x.name), note: str(x.note), done: !!x.done })),
-    hobbies: arr(o.hobbies, (x) => ({ name: str(x.name), status: one(x.status, Object.keys(HOB), 'ongoing'), note: str(x.note) }))
+    hobbies: arr(o.hobbies, (x) => ({ name: str(x.name), status: one(x.status, Object.keys(HOB), 'ongoing'), note: str(x.note) })),
+    watch: arr(o.watch, (x) => ({ type: one(x.type, ['series', 'movie'], 'series'), name: str(x.name), date: dt(x.date), seasons: Math.min(99, Math.round(num(x.seasons))), done: !!x.done, star: !!x.star, note: str(x.note) })),
+    books: arr(o.books, (x) => ({ name: str(x.name), author: str(x.author), start: dt(x.start), end: dt(x.end), note: str(x.note) }))
   };
 }
 let S, blocked = false;
@@ -239,6 +241,8 @@ const hbar = (n, v, w) => `<div><div class="row" style="margin-bottom:4px"><span
 const split = (l) => { const t = l.reduce((a, x) => a + x[0], 0); return `<div class="split" aria-hidden="true">${t ? l.filter((x) => x[0]).map((x) => `<i style="flex:${x[0]};background:${x[1]}"></i>`).join('') : ''}</div>`; };
 const key = (l) => `<div class="key">${l.map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}</div>`;
 const row = (t, sub, right, a) => `<button type="button" class="w row" ${a}><span class="wrap"><b>${esc(t)}</b>${sub ? `<br><span class="mute sm">${esc(sub)}</span>` : ''}</span><b style="flex:none">${esc(right)}</b></button>`;
+const starRow = (x) => `<div class="w row" style="padding:0 2px 0 0;gap:0"><button type="button" style="flex:1;text-align:left;min-height:50px;padding:7px 0 7px 13px" class="wrap" ${act('editWatch', x.id)}><b>${esc(x.name)}</b><br><span class="mute sm">${[x.date && (x.type === 'movie' ? 'Watched ' : 'Started ') + sd(x.date), x.type === 'series' && x.seasons ? x.seasons + (x.seasons === 1 ? ' season' : ' seasons') : '', x.type === 'series' && x.done ? 'finished' : ''].filter(Boolean).join(', ')}</span>${x.note ? `<br><span class="sm">${esc(x.note)}</span>` : ''}</button><button type="button" style="flex:none;width:46px;height:46px;display:grid;place-items:center" aria-pressed="${x.star}" aria-label="Highly recommend ${esc(x.name)}" ${act('star', x.id)}>${star(x.star)}</button></div>`;
+const star = (on) => `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.800l2.850 5.800 6.400.930-4.630 4.510 1.090 6.370L12 17.400l-5.710 3.010 1.090-6.370L2.750 9.530l6.400-.930z" fill="${on ? '#f2c230' : 'none'}" stroke="${on ? '#a67c00' : 'var(--mute)'}" stroke-width="1.600" stroke-linejoin="round"></path></svg>`;
 const monthNav = (id) => { const k = ui.m[id]; return `<div class="row" style="margin:-6px 0"><button class="pill ic" ${act('month', id, -1)} aria-label="Month before">&lsaquo;</button><h2>${mName(k)}</h2><button class="pill ic" ${act('month', id, 1)} aria-label="Month after" ${k >= mk(today()) ? 'disabled style="opacity:.35"' : ''}>&rsaquo;</button></div>`; };
 const cal = (k, f) => { const lead = (D(k + '-01').getDay() + 6) % 7; let h = 'MTWTFSS'.split('').map((x) => `<span class="h">${x}</span>`).join('') + '<span></span>'.repeat(lead); for (let d = 1; d <= monthLen(k); d++) h += f(k + '-' + p2(d), d); return `<div class="cal">${h}</div>`; };
 /* Column chart. rows: [{k, t, parts:[[n, colour], bottom first], a, on}] */
@@ -296,6 +300,7 @@ const SCREENS = {
     const t = today(), ppl = S.people.filter((p) => p.show), bd = nextBday(), par = parcels(), k = mk(t), ex = ui.m.exp, sp = spent(ex), top = sp.list[0][1] || 1;
     const open = S.goals.filter((g) => g.pct < 100), trip = S.trips.filter((x) => x.status === 'booked' && x.date >= t).sort((a, b) => a.date.localeCompare(b.date))[0];
     const hb = (s) => S.hobbies.filter((h) => h.status === s), eat = S.eats.filter((e) => !e.done), done = S.ex.filter((e) => e.date === t).length;
+    const ser = S.watch.filter((x) => x.type === 'series'), now = S.books.filter((b) => !b.end).sort((a, b) => b.start.localeCompare(a.start));
     const tile = (n, v, i) => `<button class="w row" ${act('go', 'well', i)}><span>${n}</span><b class="trim">${v}</b></button>`;
     return [
       card(head('My circle', act('person', ppl[0] ? ppl[0].id : ''), '<p>Last in touch</p>') + `<div class="g2" style="gap:7px">${ppl.map((p, i) => `<button class="w" style="${i === ppl.length - 1 && i % 2 === 0 ? 'grid-column:span 2' : ''}" ${act('person', p.id)}><span class="trim" style="display:block">${esc(p.name)}</span><b class="v">${ago(lastCall(p))}</b></button>`).join('')}</div>` + (bd ? `<p><b>Next birthday: ${esc(bd.n)}, ${bd.d === t ? 'today' : ld(bd.d)}</b></p>` : '')) +
@@ -309,7 +314,9 @@ const SCREENS = {
       billList(`<button class="head" ${act('go', 'base')}><h2>Home base</h2><span aria-hidden="true">&rsaquo;</span></button>`) + utilCard(105),
 
       card(head('Wander list', act('go', 'wander')) + `<p class="big" style="font-size:20px">${trip ? esc(trip.name) + '<br>' + (gap(t, trip.date) ? gap(t, trip.date) + (gap(t, trip.date) === 1 ? ' day' : ' days') + ' to go' : 'Today!') : 'Where to next?'}</p><div class="g3"><div><p class="big">${S.trips.filter((x) => x.status === 'booked' && (!x.date || x.date >= t)).length}</p><p>booked</p></div><div><p class="big">${S.trips.filter((x) => x.status === 'future').length}</p><p>future trips</p></div><div><p class="big">${eat.length}</p><p>restaurants</p></div></div>` + (eat[0] ? `<p class="wrap">Next to try: ${esc(eat[0].name)}</p>` : ''), 'b') +
-      card(head('Hobby corner', act('go', 'hobby')) + split([[hb('ongoing').length, 'var(--deep)'], [hb('paused').length, 'var(--str)'], [hb('future').length, 'var(--mid)']]) + `<div class="row"><span><b>${hb('ongoing').length}</b> ongoing</span><span><b>${hb('paused').length}</b> on pause</span><span><b>${hb('future').length}</b> future</span></div>` + ([...hb('ongoing'), ...hb('paused')].slice(0, 4).map((h) => row(h.name, '', HOB[h.status], act('editHobby', h.id))).join('') || `<button class="w" ${act('editHobby')}><b>Add your first hobby project</b></button>`))
+      card(head('Hobby corner', act('go', 'hobby')) + split([[hb('ongoing').length, 'var(--deep)'], [hb('paused').length, 'var(--str)'], [hb('future').length, 'var(--mid)']]) + `<div class="row"><span><b>${hb('ongoing').length}</b> ongoing</span><span><b>${hb('paused').length}</b> on pause</span><span><b>${hb('future').length}</b> future</span></div>` + ([...hb('ongoing'), ...hb('paused')].slice(0, 1).map((h) => row(h.name, '', HOB[h.status], act('editHobby', h.id))).join('') || `<button class="w" ${act('editHobby')}><b>Add your first hobby project</b></button>`)) +
+      card(head('Watch list', act('go', 'watch')) + `<div class="g3"><div><p class="big">${ser.length}</p><p>series</p></div><div><p class="big">${S.watch.length - ser.length}</p><p>movies</p></div><div><p class="big">${S.watch.filter((x) => x.star).length}</p><p>recommended</p></div></div>`, 'b') +
+      card(head('Book finds', act('go', 'books')) + `<div class="g3"><div><p class="big">${now.length}</p><p>reading</p></div><div><p class="big">${S.books.length - now.length}</p><p>completed</p></div></div>` + (now[0] ? `<p class="wrap">Reading now: ${esc(now[0].name)}</p>` : ''))
     ];
   } },
   person: { title: 'My circle', tabs: () => S.people.map((p) => p.name), pages: () => S.people.map((p) =>
@@ -344,6 +351,8 @@ const SCREENS = {
     ['booked', 'future'].map((s) => { const l = S.trips.filter((x) => x.status === s).sort((a, b) => (a.date || '9').localeCompare(b.date || '9')); return card(`<h2>${s === 'booked' ? 'Booked' : 'Future trips'}</h2>` + (l.map((x) => row(x.name, [ld(x.date), x.note].filter(Boolean).join(', '), x.date && x.date >= today() ? gap(today(), x.date) + ' days' : '', act('editTrip', x.id))).join('') || none(s === 'booked' ? 'Nothing booked yet.' : 'Where would you love to go?')), s === 'booked' ? 'b' : ''); }).join('') + solid('Add a trip', act('editTrip')),
     card('<h2>Restaurants to discover</h2>' + (S.eats.slice().sort((a, b) => a.done - b.done).map((x) => row(x.name, x.note, x.done ? 'Been there' : 'To try', act('editEat', x.id))).join('') || none('Heard about somewhere good? Save it here.')), 'b') + solid('Add a restaurant', act('editEat'))] },
   hobby: { title: 'Hobby corner', tabs: () => [], pages: () => [Object.keys(HOB).map((s, i) => card(`<h2>${HOB[s]}</h2>` + (S.hobbies.filter((h) => h.status === s).map((h) => row(h.name, h.note, '', act('editHobby', h.id))).join('') || none('Nothing here.')), i % 2 ? '' : 'b')).join('') + solid('Add a hobby project', act('editHobby'))] },
+  watch: { title: 'Watch list', tabs: () => ['Series', 'Movies'], pages: () => ['series', 'movie'].map((t) => card(`<h2>${t === 'series' ? 'Series' : 'Movies watched'}</h2>` + (S.watch.filter((x) => x.type === t).reverse().sort((a, b) => b.date.localeCompare(a.date)).map(starRow).join('') || none(t === 'series' ? 'Add a series you have started.' : 'Add a movie you have watched.')) + '<p class="sm mute">Tap the star if you highly recommend it.</p>', t === 'series' ? 'b' : '') + solid(t === 'series' ? 'Add a series' : 'Add a movie', act('addWatch', t))) },
+  books: { title: 'Book finds', tabs: () => [], pages: () => [[0, 1].map((e) => card(`<h2>${e ? 'Completed' : 'Reading now'}</h2>` + (S.books.filter((b) => !!b.end === !!e).reverse().sort((a, b) => (e ? b.end.localeCompare(a.end) : b.start.localeCompare(a.start))).map((b) => `<button class="w wrap" ${act('editBook', b.id)}><b>${esc(b.name)}</b>${b.author ? `<br>${esc(b.author)}` : ''}<br><span class="mute sm">${[b.start && 'Started ' + sd(b.start), b.end && 'completed ' + sd(b.end)].filter(Boolean).join(', ')}</span>${b.note ? `<br><span class="sm">${esc(b.note)}</span>` : ''}</button>`).join('') || none(e ? 'Books you finish will show here.' : 'What are you reading?')), e ? '' : 'b')).join('') + solid('Add a book', act('editBook'))] },
   charts: { title: 'Charts', tabs: () => ['Spend', 'Food', 'Wellbeing'], pages: () => {
     const ms = six(), t = today(), w = monday(t);
     const days = (m) => new Set(S.food.filter((f) => mk(f.date) === m && f.kind !== 'grocery').map((f) => f.date)).size;
@@ -385,7 +394,7 @@ let tt;
 function toast(msg, undo) { const el = $('#toast'); clearTimeout(tt); el.innerHTML = `<span>${esc(msg)}</span>`; if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { el.classList.remove('on'); undo(); commit(); }; el.append(b); } el.classList.add('on'); tt = setTimeout(() => el.classList.remove('on'), undo ? 6000 : 3000); }
 
 /* ---------- pop-up forms ---------- */
-function form({ title, intro, fields = [], v = {}, save: onSave, saveText = 'Save', remove, extra = '', after }) {
+function form({ title, intro, fields = [], v = {}, save: onSave, saveText = 'Save', remove, extra = '', after, check }) {
   const d = $('#dlg');
   const one = (f) => {
     const val = v[f.k] ?? '', id = 'f-' + f.k;
@@ -395,7 +404,7 @@ function form({ title, intro, fields = [], v = {}, save: onSave, saveText = 'Sav
     if (f.type === 'check') return `<label style="flex-direction:row;align-items:center;gap:12px;min-height:44px"><input type="checkbox" name="${f.k}" ${val ? 'checked' : ''}>${f.label}</label>`;
     if (f.type === 'range') return `<label><span class="row"><span>${f.label}</span><output>${val || 0}%</output></span><input type="range" name="${f.k}" min="0" max="100" step="5" value="${val || 0}"></label>`;
     if (f.type === 'date') return `<label>${f.label}${dateBox(`id="${id}" name="${f.k}" ${f.max ? `max="${f.max}"` : ''}`, val)}</label>`;
-    return `<label>${f.label}<input class="field" id="${id}" name="${f.k}" ${f.type === 'money' ? 'type="text" inputmode="decimal" placeholder="0"' : 'type="text" maxlength="200" autocomplete="off"'} value="${esc(f.type === 'money' && !val ? '' : val)}"></label>`;
+    return `<label>${f.label}<input class="field" id="${id}" name="${f.k}" ${f.type === 'money' ? 'type="text" inputmode="decimal" placeholder="0"' : f.type === 'int' ? 'type="text" inputmode="numeric" maxlength="2" placeholder="0"' : 'type="text" maxlength="200" autocomplete="off"'} value="${esc((f.type === 'money' || f.type === 'int') && !val ? '' : val)}"></label>`;
   };
   d.innerHTML = `<form method="dialog" novalidate><div class="row"><h2 style="font-size:20px">${esc(title)}</h2><button type="button" class="pill t" data-x="close">Close</button></div>${intro ? `<p>${intro}</p>` : ''}${fields.map(one).join('')}<p class="err" role="alert" hidden></p>${extra}${onSave ? `<button class="solid" type="submit">${saveText}</button>` : ''}${remove ? '<button type="button" class="pill" style="color:#a32020" data-x="remove">Delete</button>' : ''}</form>`;
   const fm = $('form', d), fail = (m) => { const e = $('.err', d); e.textContent = m; e.hidden = false; };
@@ -409,11 +418,13 @@ function form({ title, intro, fields = [], v = {}, save: onSave, saveText = 'Sav
       const el = fm.elements[f.k];
       let x = f.type === 'check' ? el.checked : String(el.value ?? '').trim();
       if (f.type === 'money') { const n = Number(x.replace(/[$,\s]/g, '') || 0); if (!Number.isFinite(n) || n < 0 || n > 1e7) return fail(`Check the ${f.label.toLowerCase()}. It should be a number, like 24.50.`); x = Math.round(n * 100) / 100; }
+      if (f.type === 'int') { if (!/^\d{0,2}$/.test(x)) return fail(`"${f.label}" should be a whole number.`); x = Number(x || 0); }
       if (f.type === 'range') x = Number(x);
       if (f.type === 'date') { if (x && !isDate(x)) return fail(`Check the date for "${f.label}".`); if (f.max && x > f.max) return fail(`"${f.label}" can't be in the future.`); }
       if (f.need && (x === '' || x === 0)) return fail(`Please fill in "${f.label}".`);
       o[f.k] = x;
     }
+    const bad = check && check(o); if (bad) return fail(bad);
     d.close(); const r = onSave(o); commit(typeof r === 'string' ? r : 'Saved'); if (after) after();
   };
   d.scrollTop = 0;
@@ -421,7 +432,7 @@ function form({ title, intro, fields = [], v = {}, save: onSave, saveText = 'Sav
 }
 $('#dlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 /* One helper adds or edits an item in any list. */
-const item = (list, id, title, fields, init, after) => { const o = S[list].find((x) => x.id === id); form({ title: (o ? 'Edit ' : 'Add ') + title, fields, after, v: o || init, save: (v) => { if (o) Object.assign(o, v); else S[list].push({ id: uid(), ...init, ...v }); }, remove: o && (() => { S[list] = S[list].filter((x) => x !== o); }) }); };
+const item = (list, id, title, fields, init, after, check) => { const o = S[list].find((x) => x.id === id); form({ title: (o ? 'Edit ' : 'Add ') + title, fields, after, check, v: o || init, save: (v) => { if (o) Object.assign(o, v); else S[list].push({ id: uid(), ...init, ...v }); }, remove: o && (() => { S[list] = S[list].filter((x) => x !== o); }) }); };
 const byId = (l, id) => l.find((x) => x.id === id);
 const orderForm = (id, type) => item('orders', id, type === 'online' ? 'online order' : 'in-store buy', [{ k: 'name', label: 'What did you buy?', need: 1 }, { k: 'cost', label: 'Cost', type: 'money' }, { k: 'from', label: 'Bought from' }, { k: 'date', label: type === 'online' ? 'Ordered on' : 'Bought on', type: 'date', need: 1, max: today() }, ...(type === 'online' ? [{ k: 'orderNo', label: 'Order number' }, { k: 'track', label: 'Tracking number' }, { k: 'email', label: 'Email to check' }, { k: 'expected', label: 'Expected to arrive', type: 'date' }, { k: 'status', label: 'Status', type: 'choice', opts: { Ordered: 'Ordered', Shipped: 'Shipped', Arrived: 'Arrived' } }] : [{ k: 'returnBy', label: 'Return by', type: 'date' }, { k: 'receipt', label: 'Where is the receipt?' }]), { k: 'note', label: 'Notes', type: 'long' }], { type, name: '', cost: 0, from: '', date: today(), orderNo: '', track: '', email: '', expected: '', status: 'Ordered', returnBy: '', receipt: '', note: '' });
 const foodForm = (id, kind, date, after) => item('food', id, 'food', [{ k: 'kind', label: 'Type', type: 'choice', opts: FOODK }, { k: 'name', label: 'What was it?' }, { k: 'cost', label: 'Cost', type: 'money' }, { k: 'date', label: 'Date', type: 'date', need: 1, max: today() }], { kind: FOODK[kind] ? kind : 'grocery', name: '', cost: 0, date: date || today() }, after);
@@ -430,6 +441,8 @@ const foodDay = (d) => {
   const l = S.food.filter((f) => f.date === d);
   form({ title: ld(d), intro: l.length ? `<span class="row"><span>Tap an entry to edit or delete it.</span><b>${money(sum(l, (f) => f.cost))}</b></span>` : 'No food entries for this day.', extra: l.map((f) => row(f.name || FOODK[f.kind], f.name ? FOODK[f.kind] : '', money(f.cost), act('dayEdit', f.id, d))).join('') + `<b>Add to this day</b><div class="opts">${Object.entries(FOODK).map(([k, n]) => `<button type="button" class="pill t" ${act('dayAdd', k, d)}>${n}</button>`).join('')}</div>` });
 };
+
+const watchForm = (id, type) => item('watch', id, type === 'series' ? 'series' : 'movie', [{ k: 'name', label: type === 'series' ? 'Series' : 'Movie', need: 1 }, { k: 'date', label: type === 'series' ? 'Date started' : 'Date watched', type: 'date', max: today() }, ...(type === 'series' ? [{ k: 'seasons', label: 'How many seasons?', type: 'int' }, { k: 'done', label: "I've finished it", type: 'check' }] : []), { k: 'star', label: 'Highly recommend to others', type: 'check' }, { k: 'note', label: 'Notes', type: 'long' }], { type, name: '', date: today(), seasons: 0, done: false, star: false, note: '' });
 
 /* ---------- what each button does ---------- */
 const A = {
@@ -470,6 +483,9 @@ const A = {
   editTrip: (i) => item('trips', i, 'trip', [{ k: 'name', label: 'Where to?', need: 1 }, { k: 'status', label: 'Status', type: 'choice', opts: { booked: 'Booked', future: 'Future' } }, { k: 'date', label: 'Start date', type: 'date' }, { k: 'note', label: 'Notes' }], { name: '', status: 'future', date: '', note: '' }),
   editEat: (i) => item('eats', i, 'restaurant', [{ k: 'name', label: 'Name', need: 1 }, { k: 'note', label: 'Suburb or notes' }, { k: 'done', label: "I've been there", type: 'check' }], { name: '', note: '', done: false }),
   editHobby: (i) => item('hobbies', i, 'hobby project', [{ k: 'name', label: 'Project', need: 1 }, { k: 'status', label: 'Status', type: 'choice', opts: HOB }, { k: 'note', label: 'Notes' }], { name: '', status: 'ongoing', note: '' }),
+  addWatch: (i) => watchForm(undefined, i), editWatch: (i) => watchForm(i, byId(S.watch, i).type),
+  star: (i) => { const x = byId(S.watch, i); x.star = !x.star; commit(x.star ? 'Highly recommended' : 'Star removed'); },
+  editBook: (i) => item('books', i, 'book', [{ k: 'name', label: 'Title', need: 1 }, { k: 'author', label: 'Author' }, { k: 'start', label: 'Date started', type: 'date', max: today() }, { k: 'end', label: 'Date completed (leave empty while reading)', type: 'date', max: today() }, { k: 'note', label: 'Notes', type: 'long' }], { name: '', author: '', start: today(), end: '', note: '' }, undefined, (o) => o.start && o.end && o.end < o.start ? 'The completed date is before the started date.' : ''),
   settings: () => { form({ title: 'Backup and settings', intro: `Everything you enter is saved only on this phone. A backup lets you get it back if you lose or change your phone. ${S.backedUp ? 'Last backup: <b>' + ld(S.backedUp) + '</b>.' : '<b>No backup yet.</b>'}`, extra: `<button type="button" class="solid" data-a="backup">Save a backup</button><button type="button" class="pill" data-a="restore">Restore from a backup</button><p class="mute">A backup holds everything you've saved, including health and family notes, so keep it somewhere private.</p><p class="mute">Life dashboard, version ${VERSION}</p>` }); },
   backup: async () => {
     const name = 'life-dashboard-backup-' + today() + '.json', was = S.backedUp;
