@@ -124,7 +124,7 @@ dialog input[type=checkbox]{width:26px;height:26px;accent-color:var(--str)}
 <script>
 'use strict';
 {
-const VERSION = '1.2.0', KEY = 'lifeDashboard.v1';
+const VERSION = '1.2.1', KEY = 'lifeDashboard.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -157,6 +157,8 @@ const monday = (s) => addDays(s, -((D(s).getDay() + 6) % 7));
 const FLOW = ['None', 'Spotting', 'Light', 'Regular', 'Heavy'], FC = ['#ffffff', '#d9b8e3', '#b984c9', '#8f4da3', '#5c2370'];
 const SYM = ['Cravings', 'Breast tenderness', 'Sleep disturbances', 'Irritability'];
 const SC = [['#ffe08a', '#a67c00'], ['#a5e8c9', '#2a855e'], ['#a9d3ff', '#2f6fb3'], ['#f7a1a1', '#b23a3a']];
+/* Saved as 'reps', shown as 'count', so older entries and backups still work. */
+const unitName = (u) => u === 'reps' ? 'count' : u;
 const MOVES = [['Jumping jacks', 'reps'], ['Squats', 'reps'], ['Push-ups', 'reps'], ['Walk', 'minutes'], ['Stretching', 'minutes']];
 const BC = ['#d9ac00', '#7a5fd0', '#17a07a', '#3d9be0', '#2a5fa8', '#8f4da3', '#5b7289', '#7fae2e'];
 const UPK = ['Check-up', 'Hobby', 'News', 'Notes'];
@@ -339,8 +341,8 @@ const SCREENS = {
     const t = today(), e = ui.ex, end = ui.week, mw = ui.m.water, mp = ui.m.period, wd = ui.wday, pd = ui.pday, mine = S.sym[pd] || [], dn = S.ex.filter((x) => x.date === t), wk = monday(t), act7 = new Set(S.ex.filter((x) => x.date >= wk && x.date <= t).map((x) => x.date)).size;
     const goal = Object.entries(S.water).filter(([d, v]) => mk(d) === mw && v >= 2).length;
     return [
-      card(`<h2>Add exercise</h2>${chips(MOVES.map((m, i) => [m[0], !e.own && i === e.mv]), 'move')}<label class="row"><span style="flex:none">Or your own</span><input class="field" id="own" maxlength="60" placeholder="Such as yoga" value="${esc(e.own)}"></label><div class="seg">${['reps', 'minutes'].map((u) => `<button class="${e.unit === u ? 'on' : ''}" aria-pressed="${e.unit === u}" ${act('unit', u)}>${u === 'reps' ? 'Reps' : 'Minutes'}</button>`).join('')}</div>` + stepper(e.n, e.unit, 'exN', 'exercise') + solid('Add to today', act('addEx')), 'b') +
-      card(`<div class="row"><h2>Done today</h2><p>${act7} active ${act7 === 1 ? 'day' : 'days'} this week</p></div>` + (dn.map((x) => row(x.name, '', x.amt + ' ' + x.unit, act('delEx', x.id))).join('') || none('Nothing yet. Every bit counts.')) + (dn.length ? '<p class="sm mute">Tap one to remove it.</p>' : '')),
+      card(`<h2>Add exercise</h2>${chips(MOVES.map((m, i) => [m[0], !e.own && i === e.mv]), 'move')}<label class="row"><span style="flex:none">Or your own</span><input class="field" id="own" maxlength="60" placeholder="Such as yoga" value="${esc(e.own)}"></label><div class="seg">${['reps', 'minutes'].map((u) => `<button class="${e.unit === u ? 'on' : ''}" aria-pressed="${e.unit === u}" ${act('unit', u)}>${u === 'reps' ? 'Count' : 'Minutes'}</button>`).join('')}</div>` + stepper(e.n, unitName(e.unit), 'exN', 'exercise') + solid('Add to today', act('addEx')), 'b') +
+      card(`<div class="row"><h2>Done today</h2><p>${act7} active ${act7 === 1 ? 'day' : 'days'} this week</p></div>` + (dn.map((x) => row(x.name, '', x.amt + ' ' + unitName(x.unit), act('delEx', x.id))).join('') || none('Nothing yet. Every bit counts.')) + (dn.length ? '<p class="sm mute">Tap one to remove it.</p>' : '')),
       card(`<div><h2>Hours slept</h2><p>${ui.night === t ? 'Last night' : 'Woke up ' + ld(ui.night)}</p></div>` + stepper(S.sleep[ui.night] ?? '&ndash;', 'hours', 'sleepN', 'sleep'), 'b') +
       card(`<div class="row" style="margin:-6px 0"><button class="pill ic" ${act('week', '', -7)} aria-label="Week before">&lsaquo;</button><div style="text-align:center"><h2>${end === t ? 'This week' : dm(addDays(end, -6)) + ' to ' + sd(end)}</h2><p>Average ${avgSleep(end)}</p></div><button class="pill ic" ${act('week', '', 7)} aria-label="Week after" ${end >= t ? 'disabled style="opacity:.35"' : ''}>&rsaquo;</button></div>` + bfHead + `<div>${week(end, 'button')}</div><p class="sm mute">Tap a night to add or fix it.</p>`),
       card(`<h2>${ld(pd)}</h2><div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px">${FLOW.map((n, i) => { const on = (S.flow[pd] ?? -1) === i; return `<button class="pill ${on ? 'on' : ''}" style="padding:0;font-size:13px;flex-direction:column;gap:2px;min-height:50px;border-radius:16px" aria-pressed="${on}" ${act('flow', i)}><i style="width:26px;height:13px;border-radius:5px;background:${FC[i]};box-shadow:inset 0 0 0 1px ${i ? '#fff' : 'var(--mute)'}"></i>${n}</button>`; }).join('')}</div><b>Symptoms</b><div class="g2" style="gap:6px">${SYM.map((n, i) => { const on = mine.includes(i); return `<button class="pill ${on ? 'on' : ''}" style="padding:0 4px;font-size:13px" aria-pressed="${on}" ${act('sym', i)}><i class="dot" style="border-radius:6px;background:${SC[i][0]};border:1.5px solid ${SC[i][1]}"></i>${n}</button>`; }).join('')}</div>`, 'b') +
