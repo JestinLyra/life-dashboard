@@ -87,6 +87,7 @@ nav button.on{background:var(--deep);color:#fff}
 .chk i{width:25px;height:25px;border-radius:8px;border:2px solid var(--mute);display:grid;place-items:center;color:#fff}
 .chk.on i{background:var(--str);border-color:var(--str)}
 .field{min-height:46px;width:100%;border-radius:23px;padding:0 16px;background:#fff;font-size:16px;-webkit-appearance:none;appearance:none}
+.wrap{white-space:pre-wrap}textarea.field{border-radius:20px;padding:12px 16px;line-height:1.4;resize:none;border:0;margin:0;font-family:inherit;font-weight:inherit;color:inherit}
 .empty{background:#fff;border-radius:16px;padding:12px 14px;color:var(--mute)}
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:520px;max-height:calc(100% - var(--st) - 20px);border-radius:28px 28px 0 0;background:var(--t3);color:var(--ink);overflow-y:auto}
 dialog::backdrop{background:rgba(18,48,79,.45)}
@@ -115,7 +116,7 @@ dialog input[type=checkbox]{width:26px;height:26px;accent-color:var(--str)}
 <script>
 'use strict';
 {
-const VERSION = '1.0.1', KEY = 'lifeDashboard.v1';
+const VERSION = '1.0.2', KEY = 'lifeDashboard.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -149,6 +150,7 @@ const SYM = ['Cravings', 'Breast tenderness', 'Sleep disturbances', 'Irritabilit
 const SC = [['#ffe08a', '#a67c00'], ['#a5e8c9', '#2a855e'], ['#a9d3ff', '#2f6fb3'], ['#f7a1a1', '#b23a3a']];
 const MOVES = [['Jumping jacks', 'reps'], ['Squats', 'reps'], ['Push-ups', 'reps'], ['Walk', 'minutes'], ['Stretching', 'minutes']];
 const BC = ['#d9ac00', '#7a5fd0', '#17a07a', '#3d9be0', '#2a5fa8', '#8f4da3', '#5b7289', '#7fae2e'];
+const UPK = ['Check-up', 'Hobby', 'News', 'Notes'];
 const FOODK = { order: 'Order in', out: 'Eat out', grocery: 'Groceries' };
 const EVERY = { week: 'Every week', fortnight: 'Every 2 weeks', month: 'Every month', two: 'Every 2 months', quarter: 'Every 3 months', year: 'Every year' };
 const HOB = { ongoing: 'Ongoing', paused: 'On pause', future: 'Future' };
@@ -174,7 +176,7 @@ function clean(o) {
   const b = blank();
   return {
     app: 'life-dashboard', v: 1, started: dt(o.started) || b.started, backedUp: dt(o.backedUp),
-    people: arr(o.people, (x) => ({ name: str(x.name) || 'Someone', bday: dt(x.bday), show: x.show !== false, calls: (Array.isArray(x.calls) ? x.calls : []).filter(isDate).sort(), ups: arr(x.ups, (u) => ({ kind: one(u.kind, ['Check-up', 'Hobby', 'News'], 'News'), date: dt(u.date) || today(), text: str(u.text) })) })),
+    people: arr(o.people, (x) => ({ name: str(x.name) || 'Someone', bday: dt(x.bday), show: x.show !== false, calls: (Array.isArray(x.calls) ? x.calls : []).filter(isDate).sort(), ups: arr(x.ups, (u) => ({ kind: one(u.kind, UPK, 'Notes'), date: dt(u.date) || today(), text: str(u.text) })) })),
     goals: arr(o.goals, (x) => ({ name: str(x.name), pct: Math.min(100, num(x.pct)), stuck: !!x.stuck })),
     ex: arr(o.ex, (x) => ({ date: dt(x.date) || today(), name: str(x.name), amt: num(x.amt), unit: one(x.unit, ['reps', 'minutes'], 'reps') })),
     sleep: map(o.sleep, (v) => Math.min(24, num(v))), water: map(o.water, (v) => Math.min(20, num(v))),
@@ -308,9 +310,9 @@ const SCREENS = {
     ];
   } },
   person: { title: 'My circle', tabs: () => S.people.map((p) => p.name), pages: () => S.people.map((p) =>
-    card(`<div class="row e"><div><button class="head" ${act('editPerson', p.id)}><h2 class="wrap">${esc(p.name)}</h2><span class="sm mute">Edit</span></button><p class="big">${ago(lastCall(p))}</p></div>${lastCall(p) ? `<p class="rt">Last in touch<br><b>${ld(lastCall(p))}</b></p>` : ''}</div>${p.bday ? `<p>Birthday: <b>${Number(p.bday.slice(8))} ${MONTH[Number(p.bday.slice(5, 7)) - 1]}</b></p>` : ''}<label class="row"><span style="flex:none">Date of call</span><input class="field" type="date" max="${today()}" value="${today()}" id="call-${esc(p.id)}"></label>` + solid('Log a call', act('call', p.id)), 'b') +
-    card(`<h2>Add an update</h2><div class="g3">${['Check-up', 'Hobby', 'News'].map((n) => `<button class="pill ${ui.uk === n ? 'on' : ''}" style="padding:0" aria-pressed="${ui.uk === n}" ${act('upKind', n)}>${n}</button>`).join('')}</div><input class="field" id="note-${esc(p.id)}" aria-label="Update" maxlength="300" placeholder="What did they tell you?" value="${esc(ui.notes[p.id])}" data-note="${esc(p.id)}">` + solid('Save update', act('saveNote', p.id))) +
-    card(`<h2>Latest updates</h2>` + (p.ups.slice().sort((a, b) => b.date.localeCompare(a.date)).map((u) => `<button class="w" ${act('editUp', p.id, u.id)}><span class="row mute"><span>${u.kind}</span><span>${sd(u.date)}</span></span><b class="wrap">${esc(u.text)}</b></button>`).join('') || none('Nothing saved yet.')), 'l') + `<button class="pill t" style="flex:none" ${act('editPerson')}>Add someone to your circle</button>`) },
+    card(`<div class="row e"><div><button class="head" ${act('editPerson', p.id)}><h2 class="wrap">${esc(p.name)}</h2><span class="sm mute">Edit</span></button><p class="big">${ago(lastCall(p))}</p></div>${lastCall(p) ? `<p class="rt">Last in touch<br><b>${ld(lastCall(p))}</b></p>` : ''}</div>${p.bday ? `<p>Birthday: <b>${Number(p.bday.slice(8))} ${MONTH[Number(p.bday.slice(5, 7)) - 1]}</b></p>` : ''}<label class="row"><span style="flex:none">Date of convo</span><input class="field" type="date" max="${today()}" value="${today()}" id="call-${esc(p.id)}"></label>` + solid('Log a convo', act('call', p.id)), 'b') +
+    card(`<h2>Add an update</h2><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${UPK.map((n) => `<button class="pill ${ui.uk === n ? 'on' : ''}" style="padding:0;font-size:13px" aria-pressed="${ui.uk === n}" ${act('upKind', n)}>${n}</button>`).join('')}</div>${ui.uk === 'Notes' ? `<textarea class="field" rows="3" id="note-${esc(p.id)}" aria-label="Note" maxlength="500" placeholder="Write a note" data-note="${esc(p.id)}">${esc(ui.notes[p.id])}</textarea>` : `<input class="field" id="note-${esc(p.id)}" aria-label="Update" maxlength="500" placeholder="What did they tell you?" value="${esc(ui.notes[p.id])}" data-note="${esc(p.id)}">`}` + solid('Save update', act('saveNote', p.id))) +
+    card(`<h2>Latest updates</h2>` + (p.ups.slice().reverse().sort((a, b) => b.date.localeCompare(a.date)).map((u) => `<button class="w" ${act('editUp', p.id, u.id)}><span class="row mute"><span>${u.kind}</span><span>${sd(u.date)}</span></span><b class="wrap">${esc(u.text)}</b></button>`).join('') || none('Nothing saved yet.')), 'l') + `<button class="pill t" style="flex:none" ${act('editPerson')}>Add someone to your circle</button>`) },
   goals: { title: 'Goals and projects', tabs: () => [], pages: () => [card(S.goals.length ? S.goals.map((g) => `<button class="w" style="padding:11px 14px" ${act('editGoal', g.id)}>${hbar(g.name, g.pct >= 100 ? 'Done' : (g.stuck ? 'Stuck at ' : '') + g.pct + '%', g.pct).replace('class="bar"', 'class="bar" style="background:var(--t1)"')}</button>`).join('') : none('Add something you want to finish, big or small.'), 'b') + solid('Add a goal', act('editGoal'))] },
   well: { title: 'Wellbeing', tabs: () => ['Exercise', 'Sleep', 'Period', 'Water'], pages: () => {
     const t = today(), e = ui.ex, end = ui.week, mw = ui.m.water, mp = ui.m.period, wd = ui.wday, pd = ui.pday, mine = S.sym[pd] || [], dn = S.ex.filter((x) => x.date === t), wk = monday(t), act7 = new Set(S.ex.filter((x) => x.date >= wk && x.date <= t).map((x) => x.date)).size;
@@ -386,6 +388,7 @@ function form({ title, intro, fields = [], v = {}, save: onSave, saveText = 'Sav
     const val = v[f.k] ?? '', id = 'f-' + f.k;
     if (f.type === 'choice') return `<fieldset><legend>${f.label}</legend><div class="opts">${Object.entries(f.opts).map(([k, n]) => `<label><input type="radio" name="${f.k}" value="${k}" ${val === k ? 'checked' : ''}><span class="pill">${n}</span></label>`).join('')}</div></fieldset>`;
     if (f.type === 'select') return `<label>${f.label}<select class="field" name="${f.k}" id="${id}">${Object.entries(f.opts).map(([k, n]) => `<option value="${esc(k)}" ${val === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+    if (f.type === 'long') return `<label>${f.label}<textarea class="field" rows="4" maxlength="500" name="${f.k}" id="${id}">${esc(val)}</textarea></label>`;
     if (f.type === 'check') return `<label style="flex-direction:row;align-items:center;gap:12px;min-height:44px"><input type="checkbox" name="${f.k}" ${val ? 'checked' : ''}>${f.label}</label>`;
     if (f.type === 'range') return `<label><span class="row"><span>${f.label}</span><output>${val || 0}%</output></span><input type="range" name="${f.k}" min="0" max="100" step="5" value="${val || 0}"></label>`;
     return `<label>${f.label}<input class="field" id="${id}" name="${f.k}" ${f.type === 'date' ? `type="date" ${f.max ? `max="${f.max}"` : ''}` : f.type === 'money' ? 'type="text" inputmode="decimal" placeholder="0"' : 'type="text" maxlength="200" autocomplete="off"'} value="${esc(f.type === 'money' && !val ? '' : val)}"></label>`;
@@ -425,10 +428,10 @@ const A = {
   month: (i, v) => { const n = addMonth(ui.m[i], Number(v)); if (n <= mk(today())) ui.m[i] = n; render(); },
   utilMonth: (i) => { ui.m.util = i; render(); }, foodKind: (i) => { ui.fk = Number(i); render(); },
   person: (i) => go('person', Math.max(0, S.people.findIndex((p) => p.id === i))),
-  call: (i) => { const p = byId(S.people, i), d = document.getElementById('call-' + i).value; if (!isDate(d)) return toast('Choose the date of your call.'); if (d > today()) return toast("That date hasn't happened yet."); const was = p.calls.slice(); p.calls = [...new Set([...p.calls, d])].sort(); commit('Call logged', () => { p.calls = was; }); },
+  call: (i) => { const p = byId(S.people, i), d = document.getElementById('call-' + i).value; if (!isDate(d)) return toast('Choose the date of your convo.'); if (d > today()) return toast("That date hasn't happened yet."); const was = p.calls.slice(); p.calls = [...new Set([...p.calls, d])].sort(); commit('Convo logged', () => { p.calls = was; }); },
   upKind: (i) => { ui.uk = i; render(); },
   saveNote: (i) => { const x = (ui.notes[i] || '').trim(); if (!x) return toast('Write the update first.'); byId(S.people, i).ups.push({ id: uid(), kind: ui.uk, date: today(), text: x }); ui.notes[i] = ''; commit('Update saved'); },
-  editUp: (i, v) => { const p = byId(S.people, i), u = byId(p.ups, v); form({ title: 'Edit update', v: u, fields: [{ k: 'kind', label: 'Type', type: 'choice', opts: { 'Check-up': 'Check-up', Hobby: 'Hobby', News: 'News' } }, { k: 'text', label: 'Update', need: 1 }, { k: 'date', label: 'Date', type: 'date', need: 1 }], save: (o) => { Object.assign(u, o); }, remove: () => { p.ups = p.ups.filter((x) => x !== u); } }); },
+  editUp: (i, v) => { const p = byId(S.people, i), u = byId(p.ups, v); form({ title: 'Edit update', v: u, fields: [{ k: 'kind', label: 'Type', type: 'choice', opts: Object.fromEntries(UPK.map((n) => [n, n])) }, { k: 'text', label: 'Update', type: 'long', need: 1 }, { k: 'date', label: 'Date', type: 'date', need: 1 }], save: (o) => { Object.assign(u, o); }, remove: () => { p.ups = p.ups.filter((x) => x !== u); } }); },
   editPerson: (i) => item('people', i, i ? 'person' : 'someone', [{ k: 'name', label: 'Name', need: 1 }, { k: 'bday', label: 'Birthday', type: 'date' }, { k: 'show', label: 'Show on the Top page', type: 'check' }], { name: '', bday: '', show: true, calls: [], ups: [] }),
   editGoal: (i) => item('goals', i, 'goal', [{ k: 'name', label: 'Goal or project', need: 1 }, { k: 'pct', label: 'How far along?', type: 'range' }, { k: 'stuck', label: "I'm stuck on this", type: 'check' }], { name: '', pct: 0, stuck: false }),
   move: (i) => { const m = MOVES[i]; ui.ex = { mv: Number(i), own: '', unit: m[1], n: m[1] === 'reps' ? 20 : 15 }; render(); },
